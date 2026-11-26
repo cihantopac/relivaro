@@ -416,7 +416,16 @@ const sqlMigration: FileRule = {
   appliesTo: (f) => f.kind === 'migration' && f.path.endsWith('.sql'),
   check(ctx) {
     const out: Hit[] = [];
+    // A trigger definition names events (`BEFORE TRUNCATE ON t`), it does not run them; guards that forbid TRUNCATE
+    // on append-only tables are the common case. Skip from `CREATE … TRIGGER` to the `;` that ends the statement.
+    let inTrigger = false;
     ctx.lines.forEach((l, i) => {
+      if (!inTrigger && /^\s*CREATE\s+(?:OR\s+REPLACE\s+)?(?:CONSTRAINT\s+)?TRIGGER\b/i.test(l))
+        inTrigger = true;
+      if (inTrigger) {
+        if (l.replace(/--.*$/, '').includes(';')) inTrigger = false;
+        return;
+      }
       // Comments, and privilege statements that only name TRUNCATE/DELETE (`REVOKE … TRUNCATE ON t FROM r`).
       if (/^\s*--/.test(l) || /^\s*(?:GRANT|REVOKE)\b/i.test(l)) return;
       if (/\bDROP\s+(?:TABLE|COLUMN|SCHEMA|DATABASE)\b/i.test(l))

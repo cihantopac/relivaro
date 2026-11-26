@@ -244,9 +244,10 @@ const BINARY_EXT = new Set([
 ]);
 
 const TEST_DIR =
-  /(?:^|\/)(?:tests?|__tests__|__mocks__|spec|specs|e2e|cypress|playwright|fixtures?|testdata|test-data|examples?|samples?|demo|stubs?|benchmarks?|bench)\//i;
+  /(?:^|\/)(?:tests?|__tests__|__mocks__|spec|specs|e2e|cypress|playwright|fixtures?|testdata|test-data|test-?utils|examples?|samples?|demo|stubs?|benchmarks?|bench)\//i;
+// Test helpers and in-process fakes (`testing.ts`, `test-utils.ts`), often exported as a package's `./testing` entry.
 const TEST_FILE =
-  /(?:\.(?:test|spec|e2e|cy|stories)\.[cm]?[jt]sx?$|_test\.(?:py|go|dart)$|(?:^|\/)test_[^/]+\.py$|(?:^|\/)conftest\.py$|Test\.php$|_spec\.rb$)/i;
+  /(?:\.(?:test|spec|e2e|cy|stories)\.[cm]?[jt]sx?$|(?:^|\/)(?:testing|test-?utils|test-?helpers)\.[cm]?[jt]sx?$|_test\.(?:py|go|dart)$|(?:^|\/)test_[^/]+\.py$|(?:^|\/)conftest\.py$|Test\.php$|_spec\.rb$)/i;
 
 const SENSITIVE_ENV = /^\.env(?:\..+)?$/i;
 const ENV_TEMPLATE = /^\.env\.(?:example|sample|template|dist|defaults|schema)$|^\.env\..*\.example$/i;
