@@ -1,6 +1,6 @@
-# Release readiness — Relivaro 1.6.1
+# Release readiness — Relivaro 1.6.2
 
-Produced by running Relivaro on itself: `relivaro release . --allow-exec --online` (run `20261116-160501-dc3314`, 2026-11-16, darwin/arm64, Node v22.23.2).
+Produced by running Relivaro on itself: `relivaro release . --allow-exec --online` (run `20261126-192431-276b38`, 2026-11-26, darwin/arm64, Node v22.23.2).
 
 ## Result: **READY** — score 87/100
 
@@ -9,10 +9,10 @@ Produced by running Relivaro on itself: `relivaro release . --allow-exec --onlin
 
 | Gate | Status | Basis | Evidence |
 | --- | --- | --- | --- |
-| Build succeeds | ✅ passed | executed | `npm run build --silent` passed in 0.4s |
-| Automated tests pass | ✅ passed | executed | `npm test --silent` passed in 26.9s (354 passed) |
-| Type checking passes | ✅ passed | executed | `npm run typecheck --silent` passed in 0.3s |
-| Lint passes | ✅ passed | executed | `npm run lint --silent` passed in 0.2s |
+| Build succeeds | ✅ passed | executed | `npm run build --silent` passed in 0.6s |
+| Automated tests pass | ✅ passed | executed | `npm test --silent` passed in 47.0s (356 passed) |
+| Type checking passes | ✅ passed | executed | `npm run typecheck --silent` passed in 0.5s |
+| Lint passes | ✅ passed | executed | `npm run lint --silent` passed in 0.5s |
 | No exposed secrets | ✅ passed | static | No secrets detected in analysed files. |
 | No unresolved high-risk security findings | ✅ passed | static | No security findings at medium or above with medium/high confidence. |
 | No known-vulnerable dependencies | ✅ passed | advisory-db | 133 resolved packages checked against OSV.dev; no advisories. |
@@ -49,8 +49,8 @@ The remaining worker `sec/sql-injection` findings interpolate function parameter
 
 | Criterion | Evidence |
 | --- | --- |
-| Advertised features work | 354 automated tests (unit, integration, security, e2e) passing; e2e tests cover every CLI command |
-| Detection accuracy | Fixture corpus: 11 projects, 185 expected findings, precision 100%, recall 100% ([BENCHMARKS.md](BENCHMARKS.md)) |
+| Advertised features work | 356 automated tests (unit, integration, security, e2e) passing; e2e tests cover every CLI command |
+| Detection accuracy | Fixture corpus: 11 projects, 186 expected findings, precision 100%, recall 100% ([BENCHMARKS.md](BENCHMARKS.md)) |
 | Real-world validation | 5 local repositories, all significant findings verified, 19 false-positive patterns fixed and captured as regressions ([VALIDATION.md](VALIDATION.md)) |
 | Safe fix / verify / rollback | Integration tests: static verification, isolated command verification rejecting a regression without touching the tree, stale-plan and rollback-conflict refusal, exact restore, transactional multi-file apply (failed write restored), interrupted-apply rollback, forced rollback preserving later edits, corrupt-backup refusal, symlinks in the verification copy, unverifiable findings never counted as resolved |
 | Security boundaries | Security tests: secret redaction in all formats, untracked `.env` never read, symlink escape, git `core.fsmonitor` execution attempt, no-shell argv, env scrubbing, output caps, offline guarantee, load-target policy (incl. IPv4-mapped/NAT64/CGNAT and connection-time DNS re-validation), HTML injection and offline self-containment, EN/TR string parity |

@@ -3,6 +3,20 @@
 All notable changes to Relivaro are documented here. The format follows [Keep a Changelog](https://keepachangelog.com)
 and the project uses [Semantic Versioning](https://semver.org).
 
+## [1.6.2] — 2026-11-26
+
+Fixes from the Frameva launch audit (2026-11-26).
+
+### Fixed
+
+- **`rel/destructive-sql-migration` no longer reports trigger definitions.** `CREATE [OR REPLACE] [CONSTRAINT] TRIGGER …
+  BEFORE TRUNCATE ON t …` names an event; it does not truncate. Append-only guards that forbid TRUNCATE were reported
+  as "deletes all rows" (13 of 15 high findings in the field run). The whole statement, up to its `;`, is skipped; a
+  real `TRUNCATE` after it is still reported.
+- **Test helpers count as test code.** `testing.ts`, `test-utils.ts`, `test-helpers.ts` (any JS/TS extension, also
+  `testUtils`) and `test-utils/` directories are treated like test files, so findings there get low confidence and a
+  lower severity. In-process fakes exported as a package's `./testing` entry no longer rank as high production risks.
+
 ## [1.6.1] — 2026-11-16
 
 ### Changed

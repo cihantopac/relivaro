@@ -1,6 +1,6 @@
 {
-  "relivaro": "1.6.1",
-  "measuredAt": "2026-11-16T16:04:20.928Z",
+  "relivaro": "1.6.2",
+  "measuredAt": "2026-11-26T19:23:39.470Z",
   "environment": {
     "node": "v22.23.2",
     "platform": "darwin",
@@ -17,7 +17,7 @@
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 137
+        "ms": 192
       },
       "laravel-app": {
         "tp": 40,
@@ -25,7 +25,7 @@
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 108
+        "ms": 140
       },
       "misc-rules": {
         "tp": 14,
@@ -33,7 +33,7 @@
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 102
+        "ms": 120
       },
       "monorepo-docker": {
         "tp": 1,
@@ -41,7 +41,7 @@
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 89
+        "ms": 123
       },
       "monorepo-lib": {
         "tp": 1,
@@ -49,7 +49,7 @@
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 95
+        "ms": 126
       },
       "next-app": {
         "tp": 12,
@@ -57,7 +57,7 @@
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 124
+        "ms": 188
       },
       "node-api": {
         "tp": 72,
@@ -65,7 +65,7 @@
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 149
+        "ms": 218
       },
       "python-app": {
         "tp": 33,
@@ -73,7 +73,7 @@
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 106
+        "ms": 162
       },
       "regressions": {
         "tp": 5,
@@ -81,15 +81,15 @@
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 121
+        "ms": 192
       },
       "sql-migrations": {
-        "tp": 4,
+        "tp": 5,
         "fp": 0,
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 74
+        "ms": 144
       },
       "static-site": {
         "tp": 3,
@@ -97,7 +97,7 @@
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 70
+        "ms": 124
       }
     },
     "byRule": {
@@ -282,7 +282,7 @@
         "fn": 0
       },
       "rel/destructive-sql-migration": {
-        "tp": 3,
+        "tp": 4,
         "fp": 0,
         "fn": 0
       },
@@ -528,7 +528,7 @@
       }
     },
     "total": {
-      "tp": 185,
+      "tp": 186,
       "fp": 0,
       "fn": 0,
       "precision": 1,
@@ -542,12 +542,12 @@
       "linesOfCode": 48600,
       "parsedFiles": 3000,
       "rulesRun": 87,
-      "medianMs": 1588,
-      "minMs": 1553,
-      "maxMs": 1608,
-      "filesPerSecond": 1928,
-      "linesPerSecond": 30614,
-      "peakRssMb": 146,
+      "medianMs": 2892,
+      "minMs": 2872,
+      "maxMs": 2902,
+      "filesPerSecond": 1058,
+      "linesPerSecond": 16808,
+      "peakRssMb": 145,
       "openFindings": 60
     },
     "repositories": []

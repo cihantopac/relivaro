@@ -133,7 +133,7 @@ The run record follows [schemas/run.schema.json](schemas/run.schema.json), and `
 
 ## Evidence, not claims
 
-- **Detection corpus:** 11 fixture projects, 185 expected findings, precision and recall 100%, enforced in CI. A
+- **Detection corpus:** 11 fixture projects, 186 expected findings, precision and recall 100%, enforced in CI. A
   controlled corpus: real code will produce false positives and misses.
 - **Real repositories:** validated read-only on 5 production codebases, every significant finding checked by hand
   ([validation](docs/VALIDATION.md)).
