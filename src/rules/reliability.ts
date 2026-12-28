@@ -3,6 +3,7 @@ import { isTestPath } from '../fs/files.js';
 import { type CallInfo, collect, compact, enclosingFunction, enclosingLoop, isJs } from '../parse/ast.js';
 import type { Node } from '../parse/treesitter.js';
 import { OWASP, objectArg, pairValue } from './helpers.js';
+import { DOWN_MIGRATION } from './security/sql.js';
 import { ALL_LANGS, type AstRule, type FileRule, type Hit, JS_LANGS, type ProjectRule } from './types.js';
 
 const pyRequestsTimeout: AstRule = {
@@ -240,7 +241,9 @@ const readModifyWrite: AstRule = {
       const field = l.split(/->|\./).pop() ?? '';
       if (!RMW_FIELD.test(field)) continue;
       const isAug = n.type.startsWith('augmented') && /[-+]=/.test(n.text);
-      const selfRef = right && compact(right.text).includes(l) && /[-+]/.test(right.text);
+      // PHP's `->` is no minus: `$a->limit = $given ?? $a->limit` keeps a value, it does not count.
+      const selfRef =
+        right && compact(right.text).includes(l) && /[-+]/.test(right.text.replace(/\??->/g, '.'));
       if (!isAug && !selfRef) continue;
       const fn = enclosingFunction(n, lang) ?? ctx.tree.rootNode;
       const body = fn.text;
@@ -413,7 +416,8 @@ const sqlMigration: FileRule = {
   recommendation:
     'Apply expand/contract migrations, take and verify a backup first, and avoid type changes that rewrite large tables during peak load.',
   verification: 'Run the migration on a production-sized copy and verify rollback/restore.',
-  appliesTo: (f) => f.kind === 'migration' && f.path.endsWith('.sql'),
+  // A rollback script exists to drop what its migration added.
+  appliesTo: (f) => f.kind === 'migration' && f.path.endsWith('.sql') && !DOWN_MIGRATION.test(f.path),
   check(ctx) {
     const out: Hit[] = [];
     // A trigger definition names events (`BEFORE TRUNCATE ON t`), it does not run them; guards that forbid TRUNCATE

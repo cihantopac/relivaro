@@ -99,7 +99,8 @@ const hardcodedSecret: FileRule = {
       for (const m of line.matchAll(GENERIC_SECRET_ASSIGNMENT)) {
         const name = m[1]!;
         const value = m[2]!;
-        if (isPlaceholder(value) || shannonEntropy(value) < 3.5 || value.length < 10) continue;
+        if (isPlaceholder(value) || isSyntheticSample(value)) continue;
+        if (shannonEntropy(value) < 3.5 || value.length < 10) continue;
         if (/^(?:https?:|\/|\.\/|[\w.-]+\.(?:js|ts|php|py|json|html|png|svg)$)/.test(value)) continue;
         if (
           /(?:_?(?:field|label|name|key_?name|header|param|input|placeholder|route|path|url|type|id|hint|message|regex|pattern|policy|reset|confirm|min|max|length|rule)s?)$/i.test(
@@ -941,7 +942,11 @@ const composeRisks: FileRule = {
         });
       const ports = Array.isArray(svc.ports) ? svc.ports.map(String) : [];
       for (const p of ports) {
-        const parts = p.replace(/\/(?:tcp|udp)$/, '').split(':');
+        // `${PORT:-5432}` holds a colon of its own.
+        const parts = p
+          .replace(/\$\{[^}]*\}/g, 'VAR')
+          .replace(/\/(?:tcp|udp)$/, '')
+          .split(':');
         const container = parts[parts.length - 1]!;
         const hostIp = parts.length === 3 ? parts[0] : undefined;
         if (DB_PORTS.test(container) && (!hostIp || hostIp === '0.0.0.0'))

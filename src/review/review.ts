@@ -4,7 +4,7 @@ import { RelivaroError } from '../core/errors.js';
 import { redact } from '../core/secrets.js';
 import { SEVERITIES, type Severity } from '../core/types.js';
 import { VERSION } from '../core/version.js';
-import type { Workspace } from '../core/workspace.js';
+import { BUSY_ON_WINDOWS, type Workspace } from '../core/workspace.js';
 
 /**
  * Review artifact (`runs/<runId>/review.json`): verdicts an agent or a person recorded after reading the code behind
@@ -215,7 +215,9 @@ function withLock<T>(lock: string, fn: () => T): T {
       closeSync(openSync(lock, 'wx'));
       break;
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      // Windows answers EPERM, EACCES or EBUSY while another process is deleting the lock: that is "taken", not an error.
+      const code = (e as NodeJS.ErrnoException).code ?? '';
+      if (code !== 'EEXIST' && !BUSY_ON_WINDOWS.has(code)) throw e;
       try {
         if (Date.now() - statSync(lock).mtimeMs > 30_000) rmSync(lock, { force: true });
       } catch {
@@ -232,6 +234,7 @@ function withLock<T>(lock: string, fn: () => T): T {
   try {
     return fn();
   } finally {
-    rmSync(lock, { force: true });
+    // Retries cover the moment in which another process on Windows still has the file open.
+    rmSync(lock, { force: true, maxRetries: 10, retryDelay: 25 });
   }
 }

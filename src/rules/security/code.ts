@@ -27,7 +27,7 @@ import {
   SECRET_PURPOSE,
   unsafeDynamicParts,
 } from '../helpers.js';
-import { ALL_LANGS, type AstRule, type Hit, JS_LANGS } from '../types.js';
+import { ALL_LANGS, type AstContext, type AstRule, type Hit, JS_LANGS } from '../types.js';
 
 const SQL_KEYWORDS =
   /\b(?:select\s[\s\S]*\bfrom|insert\s+into|update\s+[\w`"[\].]+\s+set|delete\s+from|where\s|order\s+by|group\s+by|create\s+table|drop\s+table|alter\s+table|union\s+select|values\s*\()/i;
@@ -282,8 +282,15 @@ const codeInjection: AstRule = {
         )
           arg = c.args[0];
       } else if (lang === 'php') {
-        if (/^(?:assert|create_function)$/.test(c.callee)) arg = c.args[0];
-        else if (/^preg_replace$/.test(c.callee) && /\/[a-zA-Z]*e[a-zA-Z]*['"]$/.test(c.args[0]?.text ?? ''))
+        if (c.callee === 'create_function') arg = c.args[0];
+        // `assert($x instanceof Y)` is a check; only a string was ever run as code (before PHP 8).
+        else if (c.callee === 'assert' && /string|heredoc|^binary_expression$/.test(c.args[0]?.type ?? '')) {
+          const a = c.args[0]!;
+          if (a.type !== 'binary_expression' || a.childForFieldName('operator')?.text === '.') arg = a;
+        } else if (
+          /^preg_replace$/.test(c.callee) &&
+          /\/[a-zA-Z]*e[a-zA-Z]*['"]$/.test(c.args[0]?.text ?? '')
+        )
           arg = c.args[1];
       } else if (/^(?:eval|exec|compile)$/.test(c.callee)) arg = c.args[0];
       if (!arg || isLiteral(arg, lang)) continue;
@@ -324,6 +331,40 @@ const codeInjection: AstRule = {
 const SANITIZE_CALL =
   /(?:DOMPurify\.sanitize|sanitize(?:Html)?|purify|xss|escapeHtml|marked\.parseInline|he\.encode|filterXSS|sanitizer)/i;
 
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Replaces `<` everywhere: no tag can start, in HTML or inside a script element. */
+const ESCAPES_LT = /\.replace(?:All)?\(\s*(?:\/<\/g\w*|(['"`])<\1)\s*,/;
+
+/** `toLd(data)` where `toLd` itself escapes `<`, in this file or in the project file it is imported from. */
+function escapesMarkup(value: Node, ctx: AstContext): boolean {
+  if (ESCAPES_LT.test(value.text)) return true;
+  if (value.type !== 'call_expression') return false;
+  const name = value.childForFieldName('function')?.text ?? '';
+  if (!/^[A-Za-z_$][\w$]*$/.test(name)) return false;
+  const definedIn = (source: string): boolean => {
+    const at = new RegExp(
+      `(?:function\\s+${escapeRe(name)}\\s*[(<]|(?:const|let)\\s+${escapeRe(name)}\\s*[:=])`,
+    ).exec(source);
+    if (!at) return false;
+    // Up to the next declaration at the start of a line: one helper, not its neighbours.
+    const rest = source.slice(at.index + at[0].length, at.index + 1500);
+    const end = rest.search(/\n(?:export|const|let|function|class|type|interface)\b/);
+    return ESCAPES_LT.test(end < 0 ? rest : rest.slice(0, end));
+  };
+  if (definedIn(ctx.source)) return true;
+  const from = new RegExp(
+    `import\\s*\\{[^}]*\\b${escapeRe(name)}\\b[^}]*\\}\\s*from\\s*['"]([^'"]+)['"]`,
+  ).exec(ctx.source)?.[1];
+  const base = from?.replace(/^.*\//, '').replace(/\.[cm]?[jt]sx?$/, '');
+  if (!base || !/^[.@~#]/.test(from!)) return false;
+  return ctx.project.files.files.some(
+    (f) =>
+      new RegExp(`(?:^|/)${escapeRe(base)}(?:/index)?\\.[cm]?[jt]sx?$`).test(f.path) &&
+      definedIn(ctx.project.files.read(f.path) ?? ''),
+  );
+}
+
 const xss: AstRule = {
   kind: 'ast',
   id: 'sec/xss',
@@ -350,7 +391,7 @@ const xss: AstRule = {
         if (attr.namedChildren[0]?.text !== 'dangerouslySetInnerHTML') continue;
         const html = pairValue(attr.namedChildren[1]?.namedChildren[0], '__html');
         if (!html || isStaticString(html, lang)) continue;
-        if (SANITIZE_CALL.test(html.text)) continue;
+        if (SANITIZE_CALL.test(html.text) || escapesMarkup(html, ctx)) continue;
         const tainted = ctx.tainted(html);
         // JSON-LD / serialized state built by the app itself is common and low risk unless user input reaches it.
         if (
@@ -1022,7 +1063,7 @@ const pathTraversal: AstRule = {
       if (!ctx.tainted(arg) && !fromArchive) continue;
       // Joining with a base directory and normalising does not prevent traversal; basename or a containment check does.
       if (/basename|secure_filename|safe_join|realpath/.test(arg.text)) continue;
-      if (pathGuarded(arg, c.node, lang)) continue;
+      if (pathGuarded(arg, c.node, lang) || resolvedByGuard(arg, c.node, ctx)) continue;
       out.push({
         node: c.node,
         message: fromArchive
@@ -1129,6 +1170,44 @@ function pathGuarded(arg: Node, call: Node, lang: Language): boolean {
     }
   });
   return guarded;
+}
+
+/**
+ * PHP: `$path = $files->resolve($request->…)` where `$files` is a typed parameter and that class resolves the real path
+ * and checks that it starts with the base folder. The check is read, not guessed from the name.
+ */
+function resolvedByGuard(arg: Node, call: Node, ctx: AstContext): boolean {
+  if (ctx.lang !== 'php' || arg.type !== 'variable_name') return false;
+  const fn = enclosingFunctionOf(call, 'php');
+  if (!fn) return false;
+  let value: Node | null = null;
+  let assignments = 0;
+  walk(fn, (n) => {
+    if (n.type !== 'assignment_expression' || n.childForFieldName('left')?.text !== arg.text) return;
+    assignments++;
+    value = n.childForFieldName('right');
+  });
+  const from = value as Node | null;
+  if (assignments !== 1 || from?.type !== 'member_call_expression') return false;
+  const method = from.childForFieldName('name')?.text ?? '';
+  const receiver = from.childForFieldName('object')?.text.replace(/^\$this->/, '$') ?? '';
+  if (!/^\w+$/.test(method) || !/^\$\w+$/.test(receiver)) return false;
+  const type = new RegExp(`([A-Z]\\w*)\\s+\\${receiver}\\b`).exec(ctx.source)?.[1];
+  if (!type) return false;
+  return ctx.project.files.files.some((f) => {
+    if (!f.path.endsWith(`/${type}.php`)) return false;
+    const source = ctx.project.files.read(f.path) ?? '';
+    const at = source.search(new RegExp(`function\\s+${method}\\s*\\(`));
+    if (at < 0) return false;
+    const rest = source.slice(at + 8);
+    const end = rest.search(/\n\s*(?:(?:public|protected|private|static|final)\s+)+function\b/);
+    const body = end < 0 ? rest : rest.slice(0, end);
+    return (
+      /\brealpath\(/.test(body) &&
+      /\bstr_starts_with\(/.test(body) &&
+      /\b(?:throw|abort|return\s+(?:null|false))\b/.test(body)
+    );
+  });
 }
 
 const openRedirect: AstRule = {

@@ -1,8 +1,8 @@
 {
-  "relivaro": "1.6.2",
-  "measuredAt": "2026-11-26T19:23:39.470Z",
+  "relivaro": "1.7.0",
+  "measuredAt": "2026-12-28T01:15:26.417Z",
   "environment": {
-    "node": "v22.23.2",
+    "node": "v25.9.0",
     "platform": "darwin",
     "arch": "arm64",
     "cpus": 10,
@@ -17,15 +17,15 @@
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 192
+        "ms": 113
       },
       "laravel-app": {
-        "tp": 40,
+        "tp": 42,
         "fp": 0,
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 140
+        "ms": 106
       },
       "misc-rules": {
         "tp": 14,
@@ -33,7 +33,7 @@
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 120
+        "ms": 92
       },
       "monorepo-docker": {
         "tp": 1,
@@ -41,7 +41,7 @@
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 123
+        "ms": 91
       },
       "monorepo-lib": {
         "tp": 1,
@@ -49,23 +49,23 @@
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 126
+        "ms": 88
       },
       "next-app": {
-        "tp": 12,
+        "tp": 13,
         "fp": 0,
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 188
+        "ms": 106
       },
       "node-api": {
-        "tp": 72,
+        "tp": 74,
         "fp": 0,
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 218
+        "ms": 142
       },
       "python-app": {
         "tp": 33,
@@ -73,7 +73,7 @@
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 162
+        "ms": 98
       },
       "regressions": {
         "tp": 5,
@@ -81,15 +81,15 @@
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 192
+        "ms": 108
       },
       "sql-migrations": {
-        "tp": 5,
+        "tp": 6,
         "fp": 0,
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 144
+        "ms": 70
       },
       "static-site": {
         "tp": 3,
@@ -97,12 +97,17 @@
         "fn": 0,
         "precision": 1,
         "recall": 1,
-        "ms": 124
+        "ms": 63
       }
     },
     "byRule": {
       "sec/hardcoded-secret": {
         "tp": 5,
+        "fp": 0,
+        "fn": 0
+      },
+      "sec/path-traversal": {
+        "tp": 6,
         "fp": 0,
         "fn": 0
       },
@@ -112,7 +117,7 @@
         "fn": 0
       },
       "sec/sql-injection": {
-        "tp": 5,
+        "tp": 6,
         "fp": 0,
         "fn": 0
       },
@@ -127,7 +132,7 @@
         "fn": 0
       },
       "perf/query-in-loop": {
-        "tp": 7,
+        "tp": 9,
         "fp": 0,
         "fn": 0
       },
@@ -138,11 +143,6 @@
       },
       "qual/debug-statement": {
         "tp": 3,
-        "fp": 0,
-        "fn": 0
-      },
-      "sec/path-traversal": {
-        "tp": 5,
         "fp": 0,
         "fn": 0
       },
@@ -232,7 +232,7 @@
         "fn": 0
       },
       "sec/xss": {
-        "tp": 5,
+        "tp": 6,
         "fp": 0,
         "fn": 0
       },
@@ -282,7 +282,7 @@
         "fn": 0
       },
       "rel/destructive-sql-migration": {
-        "tp": 4,
+        "tp": 5,
         "fp": 0,
         "fn": 0
       },
@@ -528,7 +528,7 @@
       }
     },
     "total": {
-      "tp": 186,
+      "tp": 192,
       "fp": 0,
       "fn": 0,
       "precision": 1,
@@ -542,12 +542,12 @@
       "linesOfCode": 48600,
       "parsedFiles": 3000,
       "rulesRun": 87,
-      "medianMs": 2892,
-      "minMs": 2872,
-      "maxMs": 2902,
-      "filesPerSecond": 1058,
-      "linesPerSecond": 16808,
-      "peakRssMb": 145,
+      "medianMs": 1504,
+      "minMs": 1502,
+      "maxMs": 1514,
+      "filesPerSecond": 2034,
+      "linesPerSecond": 32310,
+      "peakRssMb": 172,
       "openFindings": 60
     },
     "repositories": []

@@ -125,7 +125,67 @@ export function isSafePart(part: Node, lang: Language): boolean {
   if (/\.replace\(\s*\/\[\^[^\]<>"'&`]*\]\+?\/g\w*\s*,\s*(['"`])\1\s*\)$/.test(t)) return true;
   if ((part.type === 'identifier' || part.type === 'variable_name') && boundToLiteral(part, lang))
     return true;
-  return false;
+  return isLocalFragment(part, lang);
+}
+
+/**
+ * `visible(3)` where `visible` is a function of the same file that only returns text written in it: constant strings, and
+ * templates that insert numbers or arguments which are constant at this call. Such a call adds a fixed piece of SQL.
+ */
+function isLocalFragment(call: Node, lang: Language, depth = 0): boolean {
+  if (call.type !== 'call_expression' || !/^(?:javascript|typescript|tsx)$/.test(lang) || depth > 2)
+    return false;
+  const callee = call.childForFieldName('function');
+  if (callee?.type !== 'identifier') return false;
+  let root: Node = call;
+  while (root.parent) root = root.parent;
+  // A name defined twice (in two functions) is safe only when every definition is.
+  const defs: (Node | null)[] = [];
+  walk(root, (n) => {
+    if (n.type === 'function_declaration' && n.childForFieldName('name')?.text === callee.text) {
+      defs.push(n);
+    } else if (n.type === 'variable_declarator' && n.childForFieldName('name')?.text === callee.text) {
+      const v = n.childForFieldName('value');
+      defs.push(v && /^(?:arrow_function|function_expression)$/.test(v.type) ? v : null);
+    }
+  });
+  return defs.length > 0 && defs.every((def) => !!def && returnsFragment(def, call, lang, depth));
+}
+
+function returnsFragment(def: Node, call: Node, lang: Language, depth: number): boolean {
+  const args = (call.childForFieldName('arguments')?.namedChildren ?? []).filter(
+    (a) => a?.type !== 'comment',
+  );
+  const safeParams = new Set<string>();
+  const params = def.childForFieldName('parameters')?.namedChildren ?? [];
+  params.forEach((p, i) => {
+    const name = (p?.childForFieldName('pattern') ?? p)?.text ?? '';
+    const type = p?.childForFieldName('type')?.text ?? '';
+    // `x: number` holds for a caller in the same type-checked file; an argument must be constant otherwise.
+    if (/^:\s*(?:number|boolean)$/.test(type) || (args[i] && isConstantExpression(args[i], lang)))
+      safeParams.add(name);
+  });
+  const fixed = (n: Node | null | undefined): boolean => {
+    if (!n) return false;
+    if (n.type === 'identifier') return safeParams.has(n.text) || isSafePart(n, lang);
+    if (n.type === 'parenthesized_expression') return fixed(n.namedChildren[0]);
+    if (n.type === 'template_string')
+      return n.namedChildren.every((c) => c?.type !== 'template_substitution' || fixed(c.namedChildren[0]));
+    if (n.type === 'ternary_expression')
+      return fixed(n.childForFieldName('consequence')) && fixed(n.childForFieldName('alternative'));
+    if (n.type === 'binary_expression' && /^[-+*]$/.test(n.childForFieldName('operator')?.text ?? ''))
+      return fixed(n.childForFieldName('left')) && fixed(n.childForFieldName('right'));
+    return isConstantExpression(n, lang) || isLocalFragment(n, lang, depth + 1);
+  };
+  const body = def.childForFieldName('body');
+  if (!body) return false;
+  if (body.type !== 'statement_block') return fixed(body);
+  const returns: (Node | null)[] = [];
+  walk(body, (n) => {
+    if (n.id !== body.id && FUNCTION_SCOPE.has(n.type)) return false;
+    if (n.type === 'return_statement') returns.push(n.namedChildren[0] ?? null);
+  });
+  return returns.length > 0 && returns.every((r) => fixed(r));
 }
 
 /**
@@ -138,6 +198,11 @@ export function isConstantExpression(n: Node | null | undefined, lang: Language)
   if (isLiteral(n, lang)) return true;
   if (n.type === 'parenthesized_expression') return isConstantExpression(n.namedChildren[0], lang);
   if (isNumericExpression(n)) return true;
+  // `$${params.length + 1}`: a placeholder number.
+  if (n.type === 'template_string')
+    return n.namedChildren.every(
+      (c) => c?.type !== 'template_substitution' || isNumericExpression(c.namedChildren[0]),
+    );
   if (n.type === 'ternary_expression')
     return (
       isConstantExpression(n.childForFieldName('consequence'), lang) &&
@@ -195,7 +260,10 @@ function isNumericExpression(n: Node | null | undefined): boolean {
     if (!/^[-+*/]$/.test(n.childForFieldName('operator')?.text ?? '')) return false;
     const l = n.childForFieldName('left');
     const r = n.childForFieldName('right');
-    return isNumericExpression(l) && isNumericExpression(r);
+    // `KEY_OFFSET + 1`: a named constant of the program, not data.
+    const fixed = (x: Node | null) =>
+      isNumericExpression(x) || (x?.type === 'identifier' && /^[A-Z][A-Z0-9_]*$/.test(x.text));
+    return fixed(l) && fixed(r);
   }
   return false;
 }

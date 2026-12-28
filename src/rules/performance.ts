@@ -70,6 +70,8 @@ function phpQueryInLoop(c: CallInfo): string | null {
         args.namedChildren.length === 0 &&
         /^[a-z]\w*$/.test(obj.childForFieldName('name')?.text ?? '') &&
         !NOT_RELATIONSHIP.test(obj.childForFieldName('name')?.text ?? '') &&
+        // `$message->getFrom()->first()`: a getter, not a relation.
+        !/^get[A-Z]/.test(obj.childForFieldName('name')?.text ?? '') &&
         !/^\$(?:validator|errors|bag|page|response|collection|items|request)$/.test(inner.text)
       )
         return compact(c.node.text).slice(0, 60);
@@ -105,6 +107,30 @@ function boundedByLiterals(loop: Node, lang: Language): boolean {
   return true;
 }
 
+/** Statements about the connection, not about data: they cost a round trip each time by design. */
+const SESSION_SQL =
+  /^['"`]\s*(?:BEGIN|START\s+TRANSACTION|COMMIT|ROLLBACK|SAVEPOINT|RELEASE|SET|SELECT\s+set_config)\b/i;
+
+/**
+ * Loops that cannot be one query: reading page by page, waiting for something, or giving every item a transaction of its
+ * own so that one failure does not undo the others.
+ */
+function repeatsByDesign(loop: Node, call: Node): boolean {
+  for (let p = call.parent; p && p.id !== loop.id; p = p.parent) if (p.type === 'catch_clause') return true;
+  if (loop.type === 'while_statement' || loop.type === 'do_statement') return true;
+  const header = loop.text.slice(
+    0,
+    (loop.childForFieldName('body')?.startIndex ?? loop.startIndex) - loop.startIndex,
+  );
+  if (
+    loop.type === 'for_statement' &&
+    (/;\s*;/.test(header) ||
+      /\b(?:page|offset|cursor|attempt|tr(?:y|ies)|retr(?:y|ies)|round)\w*\b/i.test(header))
+  )
+    return true;
+  return /\.query\(\s*['"`]BEGIN\b/i.test(loop.text);
+}
+
 const queryInLoop: AstRule = {
   kind: 'ast',
   id: 'perf/query-in-loop',
@@ -135,6 +161,7 @@ const queryInLoop: AstRule = {
       if (isJs(lang)) {
         const awaited = c.node.parent?.type === 'await_expression';
         if (!awaited) continue;
+        if (SESSION_SQL.test(c.args[0]?.text ?? '')) continue;
         const isCallbackLoop = loop.type === 'call_expression';
         const callbackKind = isCallbackLoop ? (callInfo(loop, lang)?.name ?? '') : '';
         const dbLike = ORM_FIND.test(c.name) || (JS_DB_ROOT.test(c.callee) && JS_DB_METHOD.test(c.name));
@@ -160,7 +187,7 @@ const queryInLoop: AstRule = {
           what = c.callee;
         if (what && c.node.parent?.type === 'attribute') continue;
       }
-      if (!what) continue;
+      if (!what || repeatsByDesign(loop, c.node)) continue;
       // Report once per loop + callee to avoid duplicate chained calls.
       const key = loop.id * 31 + what.length;
       if (reported.has(key)) continue;
@@ -169,7 +196,10 @@ const queryInLoop: AstRule = {
       const offline =
         /(?:^|\/)(?:database\/(?:seeders|factories)|routes\/console\.php|app\/Console|scripts?|tools?|bin|management\/commands)\//.test(
           ctx.file.path,
-        ) || /(?:^|\/)routes\/console\.php$/.test(ctx.file.path);
+        ) ||
+        /(?:^|\/)routes\/console\.php$/.test(ctx.file.path) ||
+        ctx.file.kind === 'migration' ||
+        /(?:^|\/)(?:seed(?:er|s)?|migrate|backfill|smoke)[\w-]*\.[cm]?[jt]s$/.test(ctx.file.path);
       out.push({
         node: c.node,
         message: `\`${what}\` runs on every iteration of the enclosing loop (line ${loop.startPosition.row + 1}).`,
@@ -217,6 +247,8 @@ const inefficientCount: AstRule = {
             /^[A-Z]/.test(inner.receiver ?? '') &&
             !PHP_FACADES.test(inner.receiver ?? ''));
         if (!loadsAll) continue;
+        // `->get()->first(fn ($row) => …)`: the condition is PHP code, so the rows have to be loaded.
+        if (c.name === 'first' && c.args.length > 0) continue;
         // `$request->get()` / collections built in memory are not queries.
         if (/^\$(?:request|this->request|collection|items|data)\b/.test(inner.receiver ?? '')) continue;
         const fixable = c.name === 'count' && c.args.length === 0;

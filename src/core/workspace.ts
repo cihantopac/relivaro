@@ -11,6 +11,24 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { RelivaroError } from './errors.js';
 
+/** What Windows answers while another process has a file open or is replacing it. */
+export const BUSY_ON_WINDOWS: ReadonlySet<string> = new Set(
+  process.platform === 'win32' ? ['EPERM', 'EACCES', 'EBUSY'] : [],
+);
+
+/** Runs a file operation again for up to two seconds while Windows says that the file is in use. */
+export function whenFree<T>(operation: () => T): T {
+  const deadline = Date.now() + 2000;
+  for (;;) {
+    try {
+      return operation();
+    } catch (e) {
+      if (!BUSY_ON_WINDOWS.has((e as NodeJS.ErrnoException).code ?? '') || Date.now() > deadline) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    }
+  }
+}
+
 /**
  * `.relivaro/` holds run records, reports, fix backups and benchmark baselines. It contains a `.gitignore` with
  * `*`, so it never pollutes the analysed repository's git status. `--workspace <dir>` relocates it entirely (used
@@ -59,7 +77,7 @@ export class Workspace {
     const file = this.path(...rel);
     if (!existsSync(file)) return undefined;
     try {
-      return JSON.parse(readFileSync(file, 'utf8')) as T;
+      return JSON.parse(whenFree(() => readFileSync(file, 'utf8'))) as T;
     } catch {
       throw new RelivaroError('CONFIG_INVALID', `Corrupt workspace file: ${file}`);
     }
@@ -99,5 +117,5 @@ export function atomicWrite(file: string, content: string | Uint8Array): void {
   mkdirSync(dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${randomBytes(3).toString('hex')}.tmp`;
   writeFileSync(tmp, content);
-  renameSync(tmp, file);
+  whenFree(() => renameSync(tmp, file));
 }
