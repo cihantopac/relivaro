@@ -207,6 +207,10 @@ export function recordReview(ws: Workspace, run: RunRecord, input: ReviewInput):
   });
 }
 
+const LOCK_TAKEN = new Set(
+  process.platform === 'win32' ? ['EEXIST', 'EPERM', 'EACCES', 'EBUSY'] : ['EEXIST'],
+);
+
 /** Exclusive lock file (O_EXCL) with a short wait; a lock older than 30 s is considered abandoned. */
 function withLock<T>(lock: string, fn: () => T): T {
   const deadline = Date.now() + 10_000;
@@ -215,7 +219,8 @@ function withLock<T>(lock: string, fn: () => T): T {
       closeSync(openSync(lock, 'wx'));
       break;
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      // Windows answers EPERM, EACCES or EBUSY while another process is deleting the lock: that is "taken", not an error.
+      if (!LOCK_TAKEN.has((e as NodeJS.ErrnoException).code ?? '')) throw e;
       try {
         if (Date.now() - statSync(lock).mtimeMs > 30_000) rmSync(lock, { force: true });
       } catch {
@@ -232,6 +237,7 @@ function withLock<T>(lock: string, fn: () => T): T {
   try {
     return fn();
   } finally {
-    rmSync(lock, { force: true });
+    // Retries cover the moment in which another process on Windows still has the file open.
+    rmSync(lock, { force: true, maxRetries: 10, retryDelay: 25 });
   }
 }

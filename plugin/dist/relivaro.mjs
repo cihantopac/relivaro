@@ -28691,6 +28691,9 @@ function recordReview(ws, run2, input) {
     return file;
   });
 }
+var LOCK_TAKEN = new Set(
+  process.platform === "win32" ? ["EEXIST", "EPERM", "EACCES", "EBUSY"] : ["EEXIST"]
+);
 function withLock(lock, fn) {
   const deadline = Date.now() + 1e4;
   for (; ; ) {
@@ -28698,7 +28701,7 @@ function withLock(lock, fn) {
       closeSync2(openSync2(lock, "wx"));
       break;
     } catch (e) {
-      if (e.code !== "EEXIST") throw e;
+      if (!LOCK_TAKEN.has(e.code ?? "")) throw e;
       try {
         if (Date.now() - statSync5(lock).mtimeMs > 3e4) rmSync2(lock, { force: true });
       } catch {
@@ -28714,7 +28717,7 @@ function withLock(lock, fn) {
   try {
     return fn();
   } finally {
-    rmSync2(lock, { force: true });
+    rmSync2(lock, { force: true, maxRetries: 10, retryDelay: 25 });
   }
 }
 

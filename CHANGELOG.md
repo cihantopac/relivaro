@@ -24,6 +24,8 @@ stays at 100 % precision and recall, with six new real defects beside the look-a
 - **`perf/load-all-to-count`** leaves out `->get()->first(fn …)`, whose condition only PHP can evaluate.
 - **`rel/race-condition-read-modify-write`** no longer reads the `-` of `->` as a subtraction.
 - **`sec/path-traversal`** accepts a path resolved by a typed service whose method checks `realpath` and `str_starts_with`.
+- **`relivaro review add` on Windows** no longer fails when several agents record verdicts at the same time: a lock file that
+  is just being deleted counts as taken. The verdict was lost before.
 - **`sec/code-injection`** reports PHP `assert()` only for a string. **`sec/hardcoded-secret`** accepts values that say
   `TEST-ONLY`. **`sec/compose-insecure-service`** understands `127.0.0.1:${PORT:-5432}:5432`.
 
