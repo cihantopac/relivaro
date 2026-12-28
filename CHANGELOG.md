@@ -6,8 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org).
 ## [1.7.0] — 2026-12-28
 
 Accuracy on real code. Seven repositories of one owner (Laravel, Next.js, Node, about 13,000 files) went from 525 to 353
-open findings; every group of removed findings was read in the code, and the detection corpus stays at 100 % precision and
-recall with six new real defects beside the look-alikes.
+open findings. Samples of each larger group that went were read in the code, not every single one; the detection corpus
+stays at 100 % precision and recall, with six new real defects beside the look-alikes.
 
 ### Fixed
 
