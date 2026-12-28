@@ -4,7 +4,7 @@ import { RelivaroError } from '../core/errors.js';
 import { redact } from '../core/secrets.js';
 import { SEVERITIES, type Severity } from '../core/types.js';
 import { VERSION } from '../core/version.js';
-import type { Workspace } from '../core/workspace.js';
+import { BUSY_ON_WINDOWS, type Workspace } from '../core/workspace.js';
 
 /**
  * Review artifact (`runs/<runId>/review.json`): verdicts an agent or a person recorded after reading the code behind
@@ -207,10 +207,6 @@ export function recordReview(ws: Workspace, run: RunRecord, input: ReviewInput):
   });
 }
 
-const LOCK_TAKEN = new Set(
-  process.platform === 'win32' ? ['EEXIST', 'EPERM', 'EACCES', 'EBUSY'] : ['EEXIST'],
-);
-
 /** Exclusive lock file (O_EXCL) with a short wait; a lock older than 30 s is considered abandoned. */
 function withLock<T>(lock: string, fn: () => T): T {
   const deadline = Date.now() + 10_000;
@@ -220,7 +216,8 @@ function withLock<T>(lock: string, fn: () => T): T {
       break;
     } catch (e) {
       // Windows answers EPERM, EACCES or EBUSY while another process is deleting the lock: that is "taken", not an error.
-      if (!LOCK_TAKEN.has((e as NodeJS.ErrnoException).code ?? '')) throw e;
+      const code = (e as NodeJS.ErrnoException).code ?? '';
+      if (code !== 'EEXIST' && !BUSY_ON_WINDOWS.has(code)) throw e;
       try {
         if (Date.now() - statSync(lock).mtimeMs > 30_000) rmSync(lock, { force: true });
       } catch {

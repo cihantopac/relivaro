@@ -14898,17 +14898,31 @@ import {
   writeFileSync
 } from "node:fs";
 import { dirname as dirname2, join as join7, resolve as resolve3 } from "node:path";
+function whenFree(operation) {
+  const deadline = Date.now() + 2e3;
+  for (; ; ) {
+    try {
+      return operation();
+    } catch (e) {
+      if (!BUSY_ON_WINDOWS.has(e.code ?? "") || Date.now() > deadline) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    }
+  }
+}
 function atomicWrite(file, content) {
   mkdirSync(dirname2(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${randomBytes(3).toString("hex")}.tmp`;
   writeFileSync(tmp, content);
-  renameSync(tmp, file);
+  whenFree(() => renameSync(tmp, file));
 }
-var Workspace;
+var BUSY_ON_WINDOWS, Workspace;
 var init_workspace = __esm({
   "src/core/workspace.ts"() {
     "use strict";
     init_errors();
+    BUSY_ON_WINDOWS = new Set(
+      process.platform === "win32" ? ["EPERM", "EACCES", "EBUSY"] : []
+    );
     Workspace = class {
       dir;
       constructor(projectRoot, override) {
@@ -14946,7 +14960,7 @@ var init_workspace = __esm({
         const file = this.path(...rel);
         if (!existsSync6(file)) return void 0;
         try {
-          return JSON.parse(readFileSync6(file, "utf8"));
+          return JSON.parse(whenFree(() => readFileSync6(file, "utf8")));
         } catch {
           throw new RelivaroError("CONFIG_INVALID", `Corrupt workspace file: ${file}`);
         }

@@ -577,7 +577,7 @@ describe('parallel review recording', () => {
                   '--reason',
                   `checked ${id}`,
                 ],
-                { stdio: 'ignore' },
+                { stdio: ['ignore', 'ignore', 'inherit'] },
               );
               c.on('close', done);
             }),

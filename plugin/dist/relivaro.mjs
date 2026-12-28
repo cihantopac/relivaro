@@ -14925,17 +14925,31 @@ import {
   writeFileSync
 } from "node:fs";
 import { dirname as dirname3, join as join8, resolve as resolve3 } from "node:path";
+function whenFree(operation) {
+  const deadline = Date.now() + 2e3;
+  for (; ; ) {
+    try {
+      return operation();
+    } catch (e) {
+      if (!BUSY_ON_WINDOWS.has(e.code ?? "") || Date.now() > deadline) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    }
+  }
+}
 function atomicWrite(file, content) {
   mkdirSync(dirname3(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${randomBytes(3).toString("hex")}.tmp`;
   writeFileSync(tmp, content);
-  renameSync(tmp, file);
+  whenFree(() => renameSync(tmp, file));
 }
-var Workspace;
+var BUSY_ON_WINDOWS, Workspace;
 var init_workspace = __esm({
   "src/core/workspace.ts"() {
     "use strict";
     init_errors();
+    BUSY_ON_WINDOWS = new Set(
+      process.platform === "win32" ? ["EPERM", "EACCES", "EBUSY"] : []
+    );
     Workspace = class {
       dir;
       constructor(projectRoot, override) {
@@ -14973,7 +14987,7 @@ var init_workspace = __esm({
         const file = this.path(...rel);
         if (!existsSync7(file)) return void 0;
         try {
-          return JSON.parse(readFileSync6(file, "utf8"));
+          return JSON.parse(whenFree(() => readFileSync6(file, "utf8")));
         } catch {
           throw new RelivaroError("CONFIG_INVALID", `Corrupt workspace file: ${file}`);
         }
@@ -28562,6 +28576,7 @@ function toMarkdown(run2, opts = {}) {
 init_errors();
 init_secrets();
 import { closeSync as closeSync2, openSync as openSync2, rmSync as rmSync2, statSync as statSync5 } from "node:fs";
+init_workspace();
 var REVIEW_SCHEMA_VERSION = 1;
 var VERDICTS = ["confirmed", "false-positive", "needs-runtime", "accepted"];
 var MAX_JUSTIFICATION = 1e3;
@@ -28691,9 +28706,6 @@ function recordReview(ws, run2, input) {
     return file;
   });
 }
-var LOCK_TAKEN = new Set(
-  process.platform === "win32" ? ["EEXIST", "EPERM", "EACCES", "EBUSY"] : ["EEXIST"]
-);
 function withLock(lock, fn) {
   const deadline = Date.now() + 1e4;
   for (; ; ) {
@@ -28701,7 +28713,8 @@ function withLock(lock, fn) {
       closeSync2(openSync2(lock, "wx"));
       break;
     } catch (e) {
-      if (!LOCK_TAKEN.has(e.code ?? "")) throw e;
+      const code = e.code ?? "";
+      if (code !== "EEXIST" && !BUSY_ON_WINDOWS.has(code)) throw e;
       try {
         if (Date.now() - statSync5(lock).mtimeMs > 3e4) rmSync2(lock, { force: true });
       } catch {
