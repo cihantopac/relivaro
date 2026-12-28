@@ -9,19 +9,19 @@ The corpus annotates every expected finding inline; anything else Relivaro repor
 | Fixture | TP | FP | FN | Precision | Recall |
 | --- | --- | --- | --- | --- | --- |
 | clean-service | 0 | 0 | 0 | 100% | 100% |
-| laravel-app | 40 | 0 | 0 | 100% | 100% |
+| laravel-app | 42 | 0 | 0 | 100% | 100% |
 | misc-rules | 14 | 0 | 0 | 100% | 100% |
 | monorepo-docker | 1 | 0 | 0 | 100% | 100% |
 | monorepo-lib | 1 | 0 | 0 | 100% | 100% |
-| next-app | 12 | 0 | 0 | 100% | 100% |
-| node-api | 72 | 0 | 0 | 100% | 100% |
+| next-app | 13 | 0 | 0 | 100% | 100% |
+| node-api | 74 | 0 | 0 | 100% | 100% |
 | python-app | 33 | 0 | 0 | 100% | 100% |
 | regressions | 5 | 0 | 0 | 100% | 100% |
-| sql-migrations | 5 | 0 | 0 | 100% | 100% |
+| sql-migrations | 6 | 0 | 0 | 100% | 100% |
 | static-site | 3 | 0 | 0 | 100% | 100% |
-| **total** | **186** | **0** | **0** | **100.0%** | **100.0%** |
+| **total** | **192** | **0** | **0** | **100.0%** | **100.0%** |
 
-Detection accuracy re-measured 2026-11-26 with Relivaro 1.6.2. 85 rule ids appear in the corpus. Corpus accuracy is a regression guard, not a claim about accuracy on arbitrary code; see [VALIDATION.md](VALIDATION.md) for real-world review.
+Detection accuracy re-measured 2026-12-28 with Relivaro 1.7.0. 85 rule ids appear in the corpus. Corpus accuracy is a regression guard, not a claim about accuracy on arbitrary code; see [VALIDATION.md](VALIDATION.md) for real-world review.
 
 ## Analysis performance
 

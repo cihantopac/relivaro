@@ -50,6 +50,24 @@ export function analysisOrder(files: ProjectContext['files']): ProjectFile[] {
   return [...files.files.filter(meta), ...files.files.filter((f) => !meta(f))];
 }
 
+/**
+ * Rules whose harm needs a real user, attacker or load. In test code the same line is deliberate (a query built from
+ * table names, a world-writable temp folder, a predictable id); secrets and dependency rules still apply there.
+ */
+const PRODUCTION_ONLY = new Set([
+  'sec/sql-injection',
+  'sec/code-injection',
+  'sec/xss',
+  'sec/path-traversal',
+  'sec/insecure-random',
+  'sec/timing-unsafe-comparison',
+  'sec/unsafe-deserialization',
+  'sec/world-writable-permissions',
+  'sec/insecure-cookie',
+  'perf/regex-catastrophic-backtracking',
+  'perf/sync-io-in-request-handler',
+]);
+
 const SERVER_PATH =
   /(?:^|\/)(?:api|server|servers|routes?|controllers?|handlers?|middlewares?|services?|jobs?|workers?|queues?|lambdas?|functions|backend|actions|webhooks?|resolvers?|cron|commands?|console|listeners?|app\/Http|app\/Models|app\/Jobs|app\/Services|app\/Console|app\/Listeners|src\/main)\//i;
 const CLIENT_PATH = /(?:^|\/)(?:components?|ui|hooks|styles|public|assets|stories|pages(?!\/api)|views)\//i;
@@ -302,6 +320,9 @@ export class FindingBuilder {
       if (!cfg?.severity) severity = DOWNGRADE[severity];
     }
     if (!SEVERITIES.includes(severity)) severity = rule.severity;
+
+    // Nobody attacks or loads a test: these rules are about what runs for users.
+    if (pf?.isTest && PRODUCTION_ONLY.has(rule.id)) return null;
 
     let suppression: Finding['suppression'];
     let accepted: Finding['accepted'];

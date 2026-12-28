@@ -120,7 +120,7 @@ const REVOKE_RE =
 /** `ALTER FUNCTION … OWNER TO role`, also inside a `format()` string of a DO block. */
 const FUNCTION_OWNER_RE = /\bALTER\s+FUNCTION\b[^;]*?\bOWNER\s+TO\s+("?[\w]+"?)/gi;
 /** Rollback scripts: `down.sql`, `0002_x.down.sql`, `down/` or `rollback/` folders, Flyway undo `U2__x.sql`. */
-const DOWN_MIGRATION =
+export const DOWN_MIGRATION =
   /(?:^|\/)(?:down|rollbacks?|undo)(?:\.sql$|\/)|[._-](?:down|rollback|undo)\.sql$|(?:^|\/)U\d+(?:[._]\d+)*__[^/]*\.sql$/i;
 const WRITE_PRIVILEGES = ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'];
 

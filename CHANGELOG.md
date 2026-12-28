@@ -3,6 +3,30 @@
 All notable changes to Relivaro are documented here. The format follows [Keep a Changelog](https://keepachangelog.com)
 and the project uses [Semantic Versioning](https://semver.org).
 
+## [1.7.0] — 2026-12-28
+
+Accuracy on real code. Seven repositories of one owner (Laravel, Next.js, Node, about 13,000 files) went from 525 to 353
+open findings; every group of removed findings was read in the code, and the detection corpus stays at 100 % precision and
+recall with six new real defects beside the look-alikes.
+
+### Fixed
+
+- **`rel/destructive-sql-migration`** leaves out rollback scripts (`down.sql`, `*.down.sql`, `rollback/`, Flyway undo).
+- **Rules about users, attackers and load do not report test code:** SQL and code injection, XSS, path traversal, insecure
+  random, timing, deserialization, world-writable files, cookie flags, regular expressions and blocking I/O. Secrets and
+  dependency rules still apply there.
+- **`sec/sql-injection`** follows a function of the same file that only returns text written in it (`visible(3)`), numbers
+  behind `$` and named constants. A helper that inserts its argument is still reported.
+- **`sec/xss`** reads the helper around the value, in the same file or the project file it is imported from: one that
+  replaces every `<` is safe.
+- **`perf/query-in-loop`** leaves out `BEGIN`/`COMMIT`/`SET`, reading page by page, waiting loops, one transaction per item,
+  error handlers and getters such as `$message->getFrom()->first()`. Seeders, migrations and backfills are low.
+- **`perf/load-all-to-count`** leaves out `->get()->first(fn …)`, whose condition only PHP can evaluate.
+- **`rel/race-condition-read-modify-write`** no longer reads the `-` of `->` as a subtraction.
+- **`sec/path-traversal`** accepts a path resolved by a typed service whose method checks `realpath` and `str_starts_with`.
+- **`sec/code-injection`** reports PHP `assert()` only for a string. **`sec/hardcoded-secret`** accepts values that say
+  `TEST-ONLY`. **`sec/compose-insecure-service`** understands `127.0.0.1:${PORT:-5432}:5432`.
+
 ## [1.6.2] — 2026-11-26
 
 Fixes from the Frameva launch audit (2026-11-26).

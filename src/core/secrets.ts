@@ -216,7 +216,12 @@ export function isPlaceholder(value: string): boolean {
  * sample when it says so or contains a long run of consecutive or repeated characters.
  */
 export function isSyntheticSample(value: string): boolean {
-  if (/EXAMPLE|SAMPLE|DUMMY|FAKE|PLACEHOLDER|REDACTED|XXXXXX|000000|123456/i.test(value)) return true;
+  if (
+    /TEST[-_]?ONLY|NOT[-_]?A[-_]?REAL|EXAMPLE|SAMPLE|DUMMY|FAKE|PLACEHOLDER|REDACTED|XXXXXX|000000|123456/i.test(
+      value,
+    )
+  )
+    return true;
   let run = 1;
   for (let i = 1; i < value.length; i++) {
     const d = value.charCodeAt(i) - value.charCodeAt(i - 1);
